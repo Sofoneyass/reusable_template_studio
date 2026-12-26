@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reusable Template Studio</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- html2canvas for high-resolution PNG export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- Google Fonts: Inter, Playfair Display, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Playfair+Display:ital,wght@0,500;0,700;1,500&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --accent: #d97706;
+      --tpl-font: 'Inter', sans-serif;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Dotted studio canvas background */
+    .canvas-bg {
+      background-color: #f1f5f9;
+      background-image: radial-gradient(#cbd5e1 1.25px, transparent 1.25px);
+      background-size: 20px 20px;
+    }
+
+    /* Template font helper */
+    .tpl-font {
+      font-family: var(--tpl-font);
+    }
+
+    /* Subtle custom scrollbar for editor sidebar */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Toast animation */
+    @keyframes slideUpFade {
+      from { opacity: 0; transform: translate(-50%, 12px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim {
+      animation: slideUpFade 0.25s ease-out forwards;
+    }
+
+    /* Clean Print / Save PDF Styling */
+    @media print {
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-stage {
+        position: fixed !important;
+        inset: 0 !important;
+        background: #ffffff !important;
+        background-image: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        overflow: visible !important;
+      }
+      #previewScaleWrapper {
+        transform: none !important;
+        margin: 0 !important;
+      }
+      #templateExportTarget {
+        box-shadow: none !important;
+        margin: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Top App Header -->
+  <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-full px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M7 8h10M7 12h6M7 16h4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-900 leading-tight">Reusable Template Studio</h1>
+          <p class="text-[11px] text-slate-500 font-medium">Automate certificates, IDs, badges &amp; cards</p>
+        </div>
+      </div>
+
+      <!-- Template Switcher Tabs -->
+      <nav class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl overflow-x-auto max-w-full" aria-label="Template Switcher">
+        <button data-tpl="certificate" class="tpl-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all">
+          Certificate
+        </button>
+        <button data-tpl="idcard" class="tpl-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all">
+          Employee ID
+        </button>
+        <button data-tpl="eventpass" class="tpl-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all">
+          Event Pass
+        </button>
+        <button data-tpl="businesscard" class="tpl-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all">
+          Business Card
+        </button>
+      </nav>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center gap-2">
+        <button id="resetBtn" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition-colors">
+          Reset
+        </button>
+        <button id="printBtn" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 shadow-sm transition-colors flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" />
+            <rect x="6" y="14" width="12" height="8" rx="1" />
+          </svg>
+          <span class="hidden sm:inline">Print / PDF</span>
+        </button>
+        <button id="downloadBtn" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 shadow-sm transition-colors flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" />
+          </svg>
+          <span>Download PNG</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- Left Control Sidebar -->
+    <aside class="no-print w-full lg:w-[370px] xl:w-[400px] bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex-shrink-0 overflow-y-auto custom-scroll lg:h-[calc(100vh-65px)]">
+      <div class="p-4 sm:p-5 space-y-5">
+
+        <!-- Collapsible Batch / CSV Automation Panel -->
+        <section class="border border-slate-200 rounded-xl overflow-hidden bg-slate-50/70">
+          <button id="toggleBatchBtn" type="button" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-100/80 transition-colors">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-md bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold">CSV</span>
+              <span class="text-sm font-semibold text-slate-800">Batch / CSV Mode</span>
+            </div>
+            <svg id="batchChevron" class="w-4 h-4 text-slate-500 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </button>
+
+          <div id="batchPanel" class="hidden px-4 pb-4 pt-1 border-t border-slate-200 space-y-3 bg-white">
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+              Paste one record per line: <code class="bg-slate-100 px-1 py-0.5 rounded text-slate-700">Name, Title/Course, ID/Date</code>. Use arrows to populate the template automatically.
+            </p>
+            <textarea id="csvInput" rows="4" class="w-full text-xs font-mono p-2.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900/20 focus:border-slate-500" placeholder="Alex Rivera, UI/UX Mastery, Dec 21 2026&#10;Maya Chen, Full-Stack Lead, EMP-2048"></textarea>
+            <div class="flex items-center gap-2">
+              <button id="loadSampleCsvBtn" type="button" class="flex-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 transition-colors">
+                Load Sample
+              </button>
+              <button id="applyCsvBtn" type="button" class="flex-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition-colors">
+                Apply CSV
+              </button>
+            </div>
+            <!-- Record Cycling Controls -->
+            <div id="csvControls" class="hidden flex items-center justify-between pt-2 border-t border-slate-100">
+              <button id="prevRecordBtn" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 flex items-center gap-1">
+                &larr; Prev
+              </button>
+              <span id="recordCounter" class="text-xs font-semibold text-slate-600">Record 1 / 1</span>
+              <button id="nextRecordBtn" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 flex items-center gap-1">
+                Next &rarr;
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Dynamic Content Fields -->
+        <section class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Content Details</h2>
+            <span id="activeTemplateBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Certificate</span>
+          </div>
+          <div id="dynamicFields" class="space-y-3"></div>
+        </section>
+
+        <hr class="border-slate-200" />
+
+        <!-- Media Uploads -->
+        <section class="space-y-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Images &amp; Branding</h2>
+          <div class="grid grid-cols-2 gap-2.5">
+            <!-- Logo Upload -->
+            <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col gap-2">
+              <span class="text-xs font-semibold text-slate-700">Company Logo</span>
+              <label class="cursor-pointer text-center px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors">
+                Upload Image
+                <input id="logoUpload" type="file" accept="image/*" class="hidden" />
+              </label>
+              <button id="clearLogoBtn" type="button" class="text-[11px] text-slate-500 hover:text-red-600 transition-colors">Reset Logo</button>
+            </div>
+
+            <!-- Portrait Photo Upload -->
+            <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-col gap-2">
+              <span class="text-xs font-semibold text-slate-700">Portrait Photo</span>
+              <label class="cursor-pointer text-center px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors">
+                Upload Photo
+                <input id="photoUpload" type="file" accept="image/*" class="hidden" />
+              </label>
+              <button id="clearPhotoBtn" type="button" class="text-[11px] text-slate-500 hover:text-red-600 transition-colors">Reset Photo</button>
+            </div>
+          </div>
+        </section>
+
+        <hr class="border-slate-200" />
+
+        <!-- Theme & Typography -->
+        <section class="space-y-3 pb-4">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Theme &amp; Typography</h2>
+
+          <div class="grid grid-cols-2 gap-3">
+            <label class="flex items-center justify-between p-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+              <span class="text-xs font-semibold text-slate-700">Primary</span>
+              <input id="primaryColorInput" type="color" value="#1e3a8a" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent" />
+            </label>
+            <label class="flex items-center justify-between p-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+              <span class="text-xs font-semibold text-slate-700">Accent</span>
+              <input id="accentColorInput" type="color" value="#d97706" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent" />
+            </label>
+          </div>
+
+          <!-- Preset Swatches -->
+          <div>
+            <span class="block text-[11px] font-medium text-slate-500 mb-1.5">Quick Color Presets</span>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" class="preset-swatch w-8 h-8 rounded-lg border-2 border-white shadow ring-1 ring-slate-300 overflow-hidden flex" data-primary="#1e3a8a" data-accent="#d97706" title="Classic Navy & Gold">
+                <span class="w-1/2 h-full" style="background:#1e3a8a"></span><span class="w-1/2 h-full" style="background:#d97706"></span>
+              </button>
+              <button type="button" class="preset-swatch w-8 h-8 rounded-lg border-2 border-white shadow ring-1 ring-slate-300 overflow-hidden flex" data-primary="#0f172a" data-accent="#10b981" title="Slate & Emerald">
+                <span class="w-1/2 h-full" style="background:#0f172a"></span><span class="w-1/2 h-full" style="background:#10b981"></span>
+              </button>
+              <button type="button" class="preset-swatch w-8 h-8 rounded-lg border-2 border-white shadow ring-1 ring-slate-300 overflow-hidden flex" data-primary="#4c1d95" data-accent="#ec4899" title="Royal Violet & Pink">
+                <span class="w-1/2 h-full" style="background:#4c1d95"></span><span class="w-1/2 h-full" style="background:#ec4899"></span>
+              </button>
+              <button type="button" class="preset-swatch w-8 h-8 rounded-lg border-2 border-white shadow ring-1 ring-slate-300 overflow-hidden flex" data-primary="#7f1d1d" data-accent="#f59e0b" title="Crimson & Amber">
+                <span class="w-1/2 h-full" style="background:#7f1d1d"></span><span class="w-1/2 h-full" style="background:#f59e0b"></span>
+              </button>
+              <button type="button" class="preset-swatch w-8 h-8 rounded-lg border-2 border-white shadow ring-1 ring-slate-300 overflow-hidden flex" data-primary="#134e4a" data-accent="#f97316" title="Deep Teal & Coral">
+                <span class="w-1/2 h-full" style="background:#134e4a"></span><span class="w-1/2 h-full" style="background:#f97316"></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Font Selector -->
+          <div>
+            <label for="fontSelect" class="block text-xs font-semibold text-slate-700 mb-1">Typography</label>
+            <select id="fontSelect" class="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/20">
+              <option value="'Inter', sans-serif">Modern Sans-Serif (Inter)</option>
+              <option value="'Playfair Display', serif">Classic Serif (Playfair Display)</option>
+              <option value="'JetBrains Mono', monospace">Technical Monospace (JetBrains Mono)</option>
+            </select>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Right Live Preview Canvas -->
+    <section class="print-stage canvas-bg flex-1 flex items-center justify-center p-4 sm:p-8 overflow-auto min-h-[420px] lg:h-[calc(100vh-65px)]">
+      <div id="previewScaleWrapper" class="transition-transform duration-150 ease-out origin-center flex items-center justify-center">
+        <!-- Rendered Template Container (Target for html2canvas & print) -->
+        <div id="templateExportTarget" class="tpl-font bg-white shadow-2xl overflow-hidden"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="no-print hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-lg"></div>
+
+  <script>
+    // --- Default SVG Placeholders ---
+    const DEFAULT_LOGO_SVG = `data:image/svg+xml;utf8,` + encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+        <rect width="120" height="120" rx="24" fill="#0f172a"/>
+        <path d="M35 82L60 34l25 48H68l-8-17-8 17H35z" fill="#ffffff"/>
+        <circle cx="60" cy="79" r="6" fill="#f59e0b"/>
+      </svg>
+    `);
+
+    const DEFAULT_PHOTO_SVG = `data:image/svg+xml;utf8,` + encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+        <rect width="240" height="240" fill="#e2e8f0"/>
+        <circle cx="120" cy="92" r="42" fill="#94a3b8"/>
+        <path d="M40 220c8-48 44-76 80-76s72 28 80 76" fill="#94a3b8"/>
+      </svg>
+    `);
+
+    // --- Initial Default State ---
+    const INITIAL_STATE = {
+      activeTemplate: 'certificate',
+      primaryColor: '#1e3a8a',
+      accentColor: '#d97706',
+      font: "'Inter', sans-serif",
+      logoDataUrl: DEFAULT_LOGO_SVG,
+      photoDataUrl: DEFAULT_PHOTO_SVG,
+      csvRecords: [],
+      csvIndex: 0,
+      fields: {
+        // Certificate
+        certOrg: 'Apex Learning Academy',
+        certName: 'Jordan Ellis',
+        certCourse: 'Advanced Product Design & Systems',
+        certDate: 'December 21, 2026',
+        certIssuer: 'Dr. Elena Rostova',
+        certIssuerTitle: 'Program Director',
+        // Employee ID
+        empCompany: 'Northstar Labs',
+        empName: 'Maya Chen',
+        empTitle: 'Senior Systems Engineer',
+        empDept: 'Platform Infrastructure',
+        empId: 'EMP-2048-NL',
+        // Event Pass
+        evtTitle: 'Global Design Summit',
+        evtName: 'Samuel Okafor',
+        evtRole: 'VIP SPEAKER',
+        evtDate: 'May 14–16, 2027',
+        evtLocation: 'Addis Ababa, ET',
+        // Business Card
+        bizCompany: 'Studio Kestrel',
+        bizName: 'Nadia Haddad',
+        bizTitle: 'Creative Director',
+        bizEmail: 'nadia@studiokestrel.co',
+        bizPhone: '+251 11 555 0194',
+        bizWebsite: 'www.studiokestrel.co'
+      }
+    };
+
+    // Deep clone helper
+    let state = JSON.parse(JSON.stringify(INITIAL_STATE));
+
+    // --- Field Definitions Per Template ---
+    const TEMPLATE_META = {
+      certificate: {
+        label: 'Certificate of Completion',
+        width: 800,
+        height: 566,
+        inputs: [
+          { key: 'certOrg', label: 'Issuing Organization' },
+          { key: 'certName', label: 'Recipient Name' },
+          { key: 'certCourse', label: 'Course / Achievement' },
+          { key: 'certDate', label: 'Date Issued' },
+          { key: 'certIssuer', label: 'Issuer Name' },
+          { key: 'certIssuerTitle', label: 'Issuer Title' }
+        ]
+      },
+      idcard: {
+        label: 'Employee ID Card',
+        width: 340,
+        height: 540,
+        inputs: [
+          { key: 'empCompany', label: 'Company Name' },
+          { key: 'empName', label: 'Employee Name' },
+          { key: 'empTitle', label: 'Job Title' },
+          { key: 'empDept', label: 'Department' },
+          { key: 'empId', label: 'ID Number' }
+        ]
+      },
+      eventpass: {
+        label: 'Event Pass / Badge',
+        width: 360,
+        height: 540,
+        inputs: [
+          { key: 'evtTitle', label: 'Event Title' },
+          { key: 'evtName', label: 'Attendee Name' },
+          { key: 'evtRole', label: 'Role / Ticket Tier' },
+          { key: 'evtDate', label: 'Event Date' },
+          { key: 'evtLocation', label: 'Location' }
+        ]
+      },
+      businesscard: {
+        label: 'Business Card',
+        width: 560,
+        height: 320,
+        inputs: [
+          { key: 'bizCompany', label: 'Company Name' },
+          { key: 'bizName', label: 'Full Name' },
+          { key: 'bizTitle', label: 'Job Title' },
+          { key: 'bizEmail', label: 'Email Address' },
+          { key: 'bizPhone', label: 'Phone Number' },
+          { key: 'bizWebsite', label: 'Website' }
+        ]
+      }
+    };
+
+    // --- DOM References ---
+    const dynamicFieldsEl = document.getElementById('dynamicFields');
+    const activeTemplateBadge = document.getElementById('activeTemplateBadge');
+    const exportTarget = document.getElementById('templateExportTarget');
+    const previewScaleWrapper = document.getElementById('previewScaleWrapper');
+    const primaryColorInput = document.getElementById('primaryColorInput');
+    const accentColorInput = document.getElementById('accentColorInput');
+    const fontSelect = document.getElementById('fontSelect');
+    const toastEl = document.getElementById('toast');
+
+    // --- Utility: Escape HTML to prevent XSS ---
+    function esc(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // --- Utility: Toast Notification ---
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove('hidden', 'toast-anim');
+      void toastEl.offsetWidth; // trigger reflow
+      toastEl.classList.add('toast-anim');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.add('hidden');
+      }, 2600);
+    }
+
+    // --- Decorative SVG Barcode Generator ---
+    function generateBarcodeSVG(text) {
+      const seedStr = (text || 'ID-0000').toString();
+      let bars = '';
+      let x = 8;
+      for (let i = 0; i < 42; i++) {
+        const charCode = seedStr.charCodeAt(i % seedStr.length);
+        const w = ((charCode + i * 7) % 3) + 1.5;
+        const h = (i % 9 === 0) ? 48 : 42;
+        if (i % 2 === 0 || (charCode + i) % 5 !== 0) {
+          bars += `<rect x="${x}" y="0" width="${w}" height="${h}" fill="#0f172a"/>`;
+        }
+        x += w + (((charCode * 3 + i) % 2) + 1.5);
+        if (x > 212) break;
+      }
+      return `<svg viewBox="0 0 220 50" class="w-full h-11" xmlns="http://www.w3.org/2000/svg">${bars}</svg>`;
+    }
+
+    // --- Decorative SVG QR-Style Graphic Generator ---
+    function generateQrSVG(text, color) {
+      const seed = (text || 'EVENT').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+      const size = 11;
+      const cell = 8;
+      let rects = '';
+
+      // Corner finder patterns
+      const drawFinder = (gx, gy) => {
+        rects += `<rect x="${gx * cell}" y="${gy * cell}" width="${3 * cell}" height="${3 * cell}" rx="2" fill="${color}"/>`;
+        rects += `<rect x="${(gx + 0.5) * cell}" y="${(gy + 0.5) * cell}" width="${2 * cell}" height="${2 * cell}" rx="1" fill="#ffffff"/>`;
+        rects += `<rect x="${(gx + 1) * cell}" y="${(gy + 1) * cell}" width="${cell}" height="${cell}" fill="${color}"/>`;
+      };
+      drawFinder(0, 0);
+      drawFinder(size - 3, 0);
+      drawFinder(0, size - 3);
+
+      // Deterministic data dots
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const inCorner = (r < 4 && c < 4) || (r < 4 && c >= size - 4) || (r >= size - 4 && c < 4);
+          if (inCorner) continue;
+          if (((r * 17 + c * 31 + seed) % 3) === 0) {
+            rects += `<rect x="${c * cell + 0.5}" y="${r * cell + 0.5}" width="${cell - 1}" height="${cell - 1}" rx="1.2" fill="#0f172a"/>`;
+          }
+        }
+      }
+      const total = size * cell;
+      return `<svg viewBox="0 0 ${total} ${total}" class="w-20 h-20" xmlns="http://www.w3.org/2000/svg">${rects}</svg>`;
+    }
+
+    // --- Template Renderers ---
+    function renderCertificate() {
+      const f = state.fields;
+      const p = state.primaryColor;
+      const a = state.accentColor;
+      return `
+        <div class="relative w-[800px] h-[566px] bg-white p-7 flex flex-col justify-between overflow-hidden" style="background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);">
+          <!-- Outer decorative frame -->
+          <div class="w-full h-full border-4 p-2 flex flex-col justify-between relative" style="border-color: ${p};">
+            <div class="w-full h-full border-2 border-dashed flex flex-col items-center justify-between px-12 py-9 text-center relative" style="border-color: ${a};">
+
+              <!-- Corner ornaments -->
+              <div class="w-5 h-5 border-t-4 border-l-4 absolute top-1.5 left-1.5" style="border-color: ${a};"></div>
+              <div class="w-5 h-5 border-t-4 border-r-4 absolute top-1.5 right-1.5" style="border-color: ${a};"></div>
+              <div class="w-5 h-5 border-b-4 border-l-4 absolute bottom-1.5 left-1.5" style="border-color: ${a};"></div>
+              <div class="w-5 h-5 border-b-4 border-r-4 absolute bottom-1.5 right-1.5" style="border-color: ${a};"></div>
+
+              <!-- Header -->
+              <div class="flex flex-col items-center gap-2">
+                <img src="${state.logoDataUrl}" alt="Logo" class="w-12 h-12 object-contain rounded-lg" />
+                <div class="text-xs font-bold uppercase tracking-[0.28em]" style="color: ${a};">${esc(f.certOrg)}</div>
+                <h2 class="text-4xl font-extrabold tracking-tight" style="color: ${p};">Certificate of Completion</h2>
+              </div>
+
+              <!-- Body -->
+              <div class="space-y-3 my-2 max-w-xl">
+                <p class="text-sm uppercase tracking-[0.2em] text-slate-500 font-medium">This proudly certifies that</p>
+                <div class="text-4xl font-bold text-slate-900 border-b-2 pb-2 px-6 inline-block" style="border-color: ${a};">
+                  ${esc(f.certName)}
+                </div>
+                <p class="text-sm text-slate-600 pt-1">has successfully completed the program</p>
+                <div class="text-xl font-semibold" style="color: ${p};">${esc(f.certCourse)}</div>
+              </div>
+
+              <!-- Footer: Date, Seal, Signature -->
+              <div class="w-full flex items-end justify-between px-4 pt-2">
+                <div class="w-44 text-center">
+                  <div class="text-sm font-semibold text-slate-800 pb-1 border-b border-slate-400">${esc(f.certDate)}</div>
+                  <div class="text-[11px] uppercase tracking-widest text-slate-500 mt-1.5">Date Issued</div>
+                </div>
+
+                <!-- Ribbon Seal -->
+                <div class="flex flex-col items-center -mb-2">
+                  <svg class="w-20 h-20 drop-shadow-sm" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M35 65 L28 96 L43 86 L50 96 L50 65 Z" fill="${p}"/>
+                    <path d="M65 65 L72 96 L57 86 L50 96 L50 65 Z" fill="${p}" opacity="0.88"/>
+                    <circle cx="50" cy="44" r="30" fill="${a}"/>
+                    <circle cx="50" cy="44" r="24" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="4 3"/>
+                    <path d="M50 28l4.5 9.2 10.1 1.5-7.3 7.1 1.7 10.1L50 51.1l-9 4.8 1.7-10.1-7.3-7.1 10.1-1.5L50 28z" fill="#ffffff"/>
+                  </svg>
+                </div>
+
+                <div class="w-44 text-center">
+                  <div class="text-sm font-semibold text-slate-800 pb-1 border-b border-slate-400 italic">${esc(f.certIssuer)}</div>
+                  <div class="text-[11px] uppercase tracking-widest text-slate-500 mt-1.5">${esc(f.certIssuerTitle)}</div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderIdCard() {
+      const f = state.fields;
+      const p = state.primaryColor;
+      const a = state.accentColor;
+      return `
+        <div class="w-[340px] h-[540px] bg-white rounded-3xl overflow-hidden flex flex-col justify-between relative border border-slate-200">
+          <!-- Curved Header -->
+          <div class="relative pt-4 pb-16 px-5 text-white flex flex-col items-center" style="background: ${p};">
+            <!-- Lanyard Punch Hole -->
+            <div class="w-16 h-3.5 rounded-full bg-slate-100 shadow-inner mb-4 border border-slate-300/60"></div>
+            <div class="flex items-center gap-2.5">
+              <img src="${state.logoDataUrl}" alt="Logo" class="w-8 h-8 object-contain rounded-lg bg-white p-0.5" />
+              <span class="text-sm font-bold uppercase tracking-wider">${esc(f.empCompany)}</span>
+            </div>
+            <!-- Accent stripe -->
+            <div class="absolute bottom-0 left-0 right-0 h-2.5" style="background: ${a};"></div>
+          </div>
+
+          <!-- Overlapping Portrait Photo -->
+          <div class="relative -mt-14 flex flex-col items-center px-6 text-center">
+            <div class="w-32 h-32 rounded-2xl p-1 bg-white shadow-lg border-2" style="border-color: ${a};">
+              <img src="${state.photoDataUrl}" alt="Employee Photo" class="w-full h-full object-cover rounded-xl bg-slate-100" />
+            </div>
+            <h2 class="mt-4 text-2xl font-extrabold text-slate-900 leading-tight">${esc(f.empName)}</h2>
+            <p class="mt-1 text-sm font-semibold" style="color: ${p};">${esc(f.empTitle)}</p>
+
+            <div class="mt-4 w-full bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1.5 text-left">
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-500 font-medium">Department</span>
+                <span class="text-slate-800 font-bold">${esc(f.empDept)}</span>
+              </div>
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-500 font-medium">Employee ID</span>
+                <span class="font-mono font-bold" style="color: ${p};">${esc(f.empId)}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Barcode Footer -->
+          <div class="px-7 pb-6 pt-3 flex flex-col items-center gap-1">
+            ${generateBarcodeSVG(f.empId)}
+            <span class="text-[11px] font-mono tracking-[0.25em] text-slate-500 font-semibold">${esc(f.empId)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderEventPass() {
+      const f = state.fields;
+      const p = state.primaryColor;
+      const a = state.accentColor;
+      return `
+        <div class="w-[360px] h-[540px] bg-white rounded-3xl overflow-hidden flex flex-col justify-between relative border border-slate-200">
+          <!-- Top Accent Block -->
+          <div class="relative p-6 text-white flex flex-col items-center text-center overflow-hidden" style="background: linear-gradient(145deg, ${p} 0%, #0f172a 100%);">
+            <!-- Lanyard slot -->
+            <div class="w-20 h-3.5 rounded-full bg-slate-100/90 shadow-inner mb-5"></div>
+            <div class="flex items-center gap-2 mb-2">
+              <img src="${state.logoDataUrl}" alt="Event Logo" class="w-7 h-7 rounded-md bg-white p-0.5 object-contain" />
+              <span class="text-[11px] font-bold uppercase tracking-[0.22em] opacity-90">Official Pass</span>
+            </div>
+            <h2 class="text-2xl font-extrabold leading-tight tracking-tight">${esc(f.evtTitle)}</h2>
+            <!-- Decorative corner circle -->
+            <div class="absolute -bottom-8 -right-8 w-28 h-28 rounded-full opacity-25" style="background: ${a};"></div>
+          </div>
+
+          <!-- Attendee Details -->
+          <div class="px-7 py-5 flex-1 flex flex-col justify-center items-center text-center">
+            <span class="px-4 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-[0.18em] text-white shadow-sm mb-4" style="background: ${a};">
+              ${esc(f.evtRole)}
+            </span>
+            <div class="text-3xl font-extrabold text-slate-900 leading-tight">${esc(f.evtName)}</div>
+
+            <div class="mt-6 w-full grid grid-cols-2 gap-3 text-left border-t border-b border-slate-200 py-3.5">
+              <div>
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Date</div>
+                <div class="text-xs font-bold text-slate-800 mt-0.5">${esc(f.evtDate)}</div>
+              </div>
+              <div>
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Location</div>
+                <div class="text-xs font-bold text-slate-800 mt-0.5">${esc(f.evtLocation)}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- QR Code Footer -->
+          <div class="px-7 pb-6 flex items-center justify-between bg-slate-50/90 border-t border-slate-100 pt-4">
+            <div class="text-left">
+              <div class="text-[11px] font-bold uppercase tracking-wider" style="color: ${p};">Scan to Check-In</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">Non-transferable badge</div>
+            </div>
+            <div class="p-1.5 bg-white rounded-xl border border-slate-200 shadow-sm">
+              ${generateQrSVG(f.evtName + f.evtRole, p)}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBusinessCard() {
+      const f = state.fields;
+      const p = state.primaryColor;
+      const a = state.accentColor;
+      return `
+        <div class="w-[560px] h-[320px] bg-white rounded-2xl overflow-hidden flex relative border border-slate-200">
+          <!-- Left Accent Panel -->
+          <div class="w-40 p-6 flex flex-col justify-between text-white relative overflow-hidden" style="background: ${p};">
+            <div class="relative z-10">
+              <img src="${state.logoDataUrl}" alt="Logo" class="w-12 h-12 rounded-xl bg-white p-1 object-contain shadow-md" />
+            </div>
+            <div class="relative z-10">
+              <div class="w-8 h-1 rounded-full mb-2" style="background: ${a};"></div>
+              <div class="text-xs font-bold uppercase tracking-wider leading-snug">${esc(f.bizCompany)}</div>
+            </div>
+            <div class="absolute -bottom-10 -left-10 w-36 h-36 rounded-full opacity-25" style="background: ${a};"></div>
+          </div>
+
+          <!-- Right Content Area -->
+          <div class="flex-1 p-8 flex flex-col justify-between bg-white">
+            <div>
+              <h2 class="text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">${esc(f.bizName)}</h2>
+              <p class="text-sm font-semibold mt-1 uppercase tracking-wider" style="color: ${a};">${esc(f.bizTitle)}</p>
+            </div>
+
+            <div class="space-y-2.5 text-sm text-slate-700 border-t border-slate-200 pt-5">
+              <div class="flex items-center gap-3">
+                <span class="w-6 h-6 rounded-md flex items-center justify-center text-white text-xs font-bold" style="background: ${p};">@</span>
+                <span class="font-medium">${esc(f.bizEmail)}</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="w-6 h-6 rounded-md flex items-center justify-center text-white text-xs" style="background: ${p};">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z"/></svg>
+                </span>
+                <span class="font-medium">${esc(f.bizPhone)}</span>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="w-6 h-6 rounded-md flex items-center justify-center text-white text-xs" style="background: ${p};">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
+                </span>
+                <span class="font-medium">${esc(f.bizWebsite)}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // --- Render Active Template ---
+    function renderTemplate() {
+      document.documentElement.style.setProperty('--primary', state.primaryColor);
+      document.documentElement.style.setProperty('--accent', state.accentColor);
+      document.documentElement.style.setProperty('--tpl-font', state.font);
+
+      let html = '';
+      if (state.activeTemplate === 'certificate') html = renderCertificate();
+      else if (state.activeTemplate === 'idcard') html = renderIdCard();
+      else if (state.activeTemplate === 'eventpass') html = renderEventPass();
+      else if (state.activeTemplate === 'businesscard') html = renderBusinessCard();
+
+      exportTarget.innerHTML = html;
+      updatePreviewScale();
+    }
+
+    // --- Responsive Scaling for Live Preview Stage ---
+    function updatePreviewScale() {
+      const stage = document.querySelector('.print-stage');
+      if (!stage) return;
+      const meta = TEMPLATE_META[state.activeTemplate];
+      const availW = stage.clientWidth - 48;
+      const availH = stage.clientHeight - 48;
+      const scaleW = availW / meta.width;
+      const scaleH = availH / meta.height;
+      const scale = Math.min(1, Math.max(0.35, Math.min(scaleW, scaleH)));
+      previewScaleWrapper.style.transform = `scale(${scale.toFixed(3)})`;
+    }
+    window.addEventListener('resize', updatePreviewScale);
+
+    // --- Build Dynamic Sidebar Inputs ---
+    function renderSidebarFields() {
+      const meta = TEMPLATE_META[state.activeTemplate];
+      activeTemplateBadge.textContent = meta.label;
+      dynamicFieldsEl.innerHTML = '';
+
+      meta.inputs.forEach(item => {
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = `
+          <label class="block text-xs font-semibold text-slate-700 mb-1">${item.label}</label>
+          <input type="text" data-key="${item.key}" value="${esc(state.fields[item.key])}"
+            class="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/20 focus:border-slate-500 transition-shadow" />
+        `;
+        const input = wrapper.querySelector('input');
+        input.addEventListener('input', (e) => {
+          state.fields[item.key] = e.target.value;
+          renderTemplate();
+        });
+        dynamicFieldsEl.appendChild(wrapper);
+      });
+    }
+
+    // --- Tab Switcher ---
+    function updateTabsUI() {
+      document.querySelectorAll('.tpl-tab').forEach(btn => {
+        const isActive = btn.dataset.tpl === state.activeTemplate;
+        btn.className = isActive
+          ? 'tpl-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap bg-white text-slate-900 shadow-sm transition-all'
+          : 'tpl-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap text-slate-600 hover:text-slate-900 transition-all';
+      });
+    }
+
+    document.querySelectorAll('.tpl-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeTemplate = btn.dataset.tpl;
+        updateTabsUI();
+        renderSidebarFields();
+        renderTemplate();
+      });
+    });
+
+    // --- Color & Font Controls ---
+    primaryColorInput.addEventListener('input', (e) => {
+      state.primaryColor = e.target.value;
+      renderTemplate();
+    });
+    accentColorInput.addEventListener('input', (e) => {
+      state.accentColor = e.target.value;
+      renderTemplate();
+    });
+    document.querySelectorAll('.preset-swatch').forEach(swatch => {
+      swatch.addEventListener('click', () => {
+        state.primaryColor = swatch.dataset.primary;
+        state.accentColor = swatch.dataset.accent;
+        primaryColorInput.value = state.primaryColor;
+        accentColorInput.value = state.accentColor;
+        renderTemplate();
+      });
+    });
+    fontSelect.addEventListener('change', (e) => {
+      state.font = e.target.value;
+      renderTemplate();
+    });
+
+    // --- Image Uploaders (FileReader) ---
+    function handleImageUpload(inputEl, targetKey, label) {
+      inputEl.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          state[targetKey] = ev.target.result;
+          renderTemplate();
+          showToast(`${label} updated`);
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    handleImageUpload(document.getElementById('logoUpload'), 'logoDataUrl', 'Company logo');
+    handleImageUpload(document.getElementById('photoUpload'), 'photoDataUrl', 'Portrait photo');
+
+    document.getElementById('clearLogoBtn').addEventListener('click', () => {
+      state.logoDataUrl = DEFAULT_LOGO_SVG;
+      document.getElementById('logoUpload').value = '';
+      renderTemplate();
+      showToast('Logo reset to default');
+    });
+    document.getElementById('clearPhotoBtn').addEventListener('click', () => {
+      state.photoDataUrl = DEFAULT_PHOTO_SVG;
+      document.getElementById('photoUpload').value = '';
+      renderTemplate();
+      showToast('Photo reset to default');
+    });
+
+    // --- Batch / CSV Automation ---
+    const toggleBatchBtn = document.getElementById('toggleBatchBtn');
+    const batchPanel = document.getElementById('batchPanel');
+    const batchChevron = document.getElementById('batchChevron');
+    const csvInput = document.getElementById('csvInput');
+    const csvControls = document.getElementById('csvControls');
+    const recordCounter = document.getElementById('recordCounter');
+
+    toggleBatchBtn.addEventListener('click', () => {
+      batchPanel.classList.toggle('hidden');
+      batchChevron.classList.toggle('rotate-180');
+    });
+
+    document.getElementById('loadSampleCsvBtn').addEventListener('click', () => {
+      csvInput.value = [
+        'Jordan Ellis, Advanced Product Design, Dec 21 2026',
+        'Maya Chen, Senior Systems Engineer, EMP-2048-NL',
+        'Samuel Okafor, VIP SPEAKER, May 14–16 2027',
+        'Nadia Haddad, Creative Director, nadia@studiokestrel.co'
+      ].join('\n');
+      showToast('Sample CSV loaded');
+    });
+
+    function applyRecordAtIndex(idx) {
+      if (!state.csvRecords.length) return;
+      state.csvIndex = (idx + state.csvRecords.length) % state.csvRecords.length;
+      const rec = state.csvRecords[state.csvIndex];
+      const [col1, col2, col3] = rec;
+
+      // Map columns to current template's most relevant fields
+      if (state.activeTemplate === 'certificate') {
+        if (col1) state.fields.certName = col1;
+        if (col2) state.fields.certCourse = col2;
+        if (col3) state.fields.certDate = col3;
+      } else if (state.activeTemplate === 'idcard') {
+        if (col1) state.fields.empName = col1;
+        if (col2) state.fields.empTitle = col2;
+        if (col3) state.fields.empId = col3;
+      } else if (state.activeTemplate === 'eventpass') {
+        if (col1) state.fields.evtName = col1;
+        if (col2) state.fields.evtRole = col2;
+        if (col3) state.fields.evtDate = col3;
+      } else if (state.activeTemplate === 'businesscard') {
+        if (col1) state.fields.bizName = col1;
+        if (col2) state.fields.bizTitle = col2;
+        if (col3) state.fields.bizEmail = col3;
+      }
+
+      recordCounter.textContent = `Record ${state.csvIndex + 1} / ${state.csvRecords.length}`;
+      renderSidebarFields();
+      renderTemplate();
+    }
+
+    document.getElementById('applyCsvBtn').addEventListener('click', () => {
+      const lines = csvInput.value
+        .split('\n')
+        .map(l => l.trim())
+        .filter(Boolean)
+        .map(l => l.split(',').map(part => part.trim()));
+
+      if (!lines.length) {
+        showToast('Please paste at least one CSV line');
+        return;
+      }
+      state.csvRecords = lines;
+      csvControls.classList.remove('hidden');
+      applyRecordAtIndex(0);
+      showToast(`Loaded ${lines.length} record(s)`);
+    });
+
+    document.getElementById('prevRecordBtn').addEventListener('click', () => applyRecordAtIndex(state.csvIndex - 1));
+    document.getElementById('nextRecordBtn').addEventListener('click', () => applyRecordAtIndex(state.csvIndex + 1));
+
+    // --- Export PNG (html2canvas) ---
+    document.getElementById('downloadBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('downloadBtn');
+      const originalTransform = previewScaleWrapper.style.transform;
+      btn.disabled = true;
+      btn.classList.add('opacity-70');
+      showToast('Generating high-res PNG...');
+
+      try {
+        // Temporarily reset scale so export is crisp and true-to-size
+        previewScaleWrapper.style.transform = 'scale(1)';
+        const canvas = await html2canvas(exportTarget, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff'
+        });
+        const link = document.createElement('a');
+        link.download = `${state.activeTemplate}-template.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('PNG downloaded!');
+      } catch (err) {
+        console.error(err);
+        showToast('Export failed. Please try again.');
+      } finally {
+        previewScaleWrapper.style.transform = originalTransform;
+        btn.disabled = false;
+        btn.classList.remove('opacity-70');
+      }
+    });
+
+    // --- Print / Save PDF ---
+    document.getElementById('printBtn').addEventListener('click', () => {
+      window.print();
+    });
+
+    // --- Reset Defaults ---
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      const currentTpl = state.activeTemplate;
+      state = JSON.parse(JSON.stringify(INITIAL_STATE));
+      state.activeTemplate = currentTpl;
+      primaryColorInput.value = state.primaryColor;
+      accentColorInput.value = state.accentColor;
+      fontSelect.value = state.font;
+      csvInput.value = '';
+      csvControls.classList.add('hidden');
+      renderSidebarFields();
+      renderTemplate();
+      showToast('Defaults restored');
+    });
+
+    // --- Initial Boot ---
+    window.addEventListener('load', () => {
+      updateTabsUI();
+      renderSidebarFields();
+      renderTemplate();
+    });
+  </script>
+</body>
+</html>
